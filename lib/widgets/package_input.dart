@@ -14,7 +14,6 @@ class PackageInput extends ConsumerStatefulWidget {
 class _PackageInputState extends ConsumerState<PackageInput> {
   List<String> _allPackages = [];
   List<String> _filteredPackages = [];
-  Set<String> _tempSelected = {};
   bool _loading = false;
   final _searchController = TextEditingController();
   final _layerLink = LayerLink();
@@ -32,15 +31,6 @@ class _PackageInputState extends ConsumerState<PackageInput> {
     _overlayEntry = null;
   }
 
-  void _cancelOverlay() {
-    _dismissOverlay();
-  }
-
-  void _confirmOverlay() {
-    ref.read(filterProvider.notifier).setPackages(_tempSelected.toList());
-    _dismissOverlay();
-  }
-
   Future<void> _fetchPackages() async {
     final serial = ref.read(selectedDeviceProvider);
     if (serial == null) return;
@@ -55,6 +45,7 @@ class _PackageInputState extends ConsumerState<PackageInput> {
         _filteredPackages = pkgs;
         _loading = false;
       });
+      _overlayEntry?.markNeedsBuild();
     }
   }
 
@@ -71,24 +62,19 @@ class _PackageInputState extends ConsumerState<PackageInput> {
     _overlayEntry?.markNeedsBuild();
   }
 
-  void _toggleTempPackage(String pkg) {
-    setState(() {
-      if (_tempSelected.contains(pkg)) {
-        _tempSelected.remove(pkg);
-      } else {
-        _tempSelected.add(pkg);
-      }
-    });
-    _overlayEntry?.markNeedsBuild();
+  void _selectPackage(String pkg) {
+    final current = ref.read(filterProvider).packageName;
+    ref.read(filterProvider.notifier).setPackageName(
+          current == pkg ? null : pkg,
+        );
+    _dismissOverlay();
   }
 
   void _showOverlay() {
     _dismissOverlay();
 
-    _tempSelected = Set<String>.from(ref.read(filterProvider).packageNames);
     _searchController.clear();
     _filteredPackages = _allPackages;
-
     if (_allPackages.isEmpty) {
       _fetchPackages();
     }
@@ -98,7 +84,7 @@ class _PackageInputState extends ConsumerState<PackageInput> {
       builder: (ctx) {
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: _cancelOverlay,
+          onTap: _dismissOverlay,
           child: Container(
             color: Colors.transparent,
             child: Stack(
@@ -115,7 +101,7 @@ class _PackageInputState extends ConsumerState<PackageInput> {
                         borderRadius: BorderRadius.circular(4),
                         color: Theme.of(context).colorScheme.surface,
                         child: SizedBox(
-                          width: 300,
+                          width: 280,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -131,8 +117,7 @@ class _PackageInputState extends ConsumerState<PackageInput> {
                                     contentPadding: const EdgeInsets.symmetric(
                                         horizontal: 8, vertical: 4),
                                     border: OutlineInputBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(3)),
+                                        borderRadius: BorderRadius.circular(3)),
                                   ),
                                   onChanged: _filterPackages,
                                 ),
@@ -144,66 +129,48 @@ class _PackageInputState extends ConsumerState<PackageInput> {
                                     child: SizedBox(
                                       width: 24,
                                       height: 24,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2),
+                                      child: CircularProgressIndicator(strokeWidth: 2),
                                     ),
                                   ),
                                 )
-                              else ...[
+                              else
                                 Flexible(
                                   child: ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxHeight: 260),
+                                    constraints: const BoxConstraints(maxHeight: 280),
                                     child: _filteredPackages.isEmpty
                                         ? const Padding(
                                             padding: EdgeInsets.all(24),
                                             child: Text('No packages found',
-                                                style:
-                                                    TextStyle(fontSize: 11)),
+                                                style: TextStyle(fontSize: 11)),
                                           )
                                         : ListView.builder(
                                             shrinkWrap: true,
                                             padding: EdgeInsets.zero,
-                                            itemCount:
-                                                _filteredPackages.length,
+                                            itemCount: _filteredPackages.length,
                                             itemBuilder: (ctx, index) {
-                                              final pkg =
-                                                  _filteredPackages[index];
-                                              final checked =
-                                                  _tempSelected.contains(pkg);
+                                              final pkg = _filteredPackages[index];
+                                              final selected =
+                                                  ref.watch(filterProvider).packageName == pkg;
                                               return InkWell(
-                                                onTap: () =>
-                                                    _toggleTempPackage(pkg),
+                                                onTap: () => _selectPackage(pkg),
                                                 child: Container(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                          left: 12,
-                                                          right: 8,
-                                                          top: 4,
-                                                          bottom: 4),
+                                                  padding: const EdgeInsets.only(
+                                                      left: 12, right: 8, top: 4, bottom: 4),
                                                   child: Row(
                                                     children: [
-                                                      SizedBox(
-                                                        width: 16,
-                                                        height: 16,
-                                                        child: Checkbox(
-                                                          value: checked,
-                                                          onChanged: (_) =>
-                                                              _toggleTempPackage(
-                                                                  pkg),
-                                                          materialTapTargetSize:
-                                                              MaterialTapTargetSize
-                                                                  .shrinkWrap,
-                                                          visualDensity:
-                                                              VisualDensity
-                                                                  .compact,
-                                                        ),
+                                                      Icon(
+                                                        selected
+                                                            ? Icons.radio_button_checked
+                                                            : Icons.radio_button_unchecked,
+                                                        size: 16,
+                                                        color: selected
+                                                            ? Theme.of(context).colorScheme.primary
+                                                            : Theme.of(context).hintColor,
                                                       ),
                                                       const SizedBox(width: 8),
                                                       Expanded(
                                                         child: Text(pkg,
-                                                            style: const TextStyle(
-                                                                fontSize: 11)),
+                                                            style: const TextStyle(fontSize: 11)),
                                                       ),
                                                     ],
                                                   ),
@@ -213,44 +180,6 @@ class _PackageInputState extends ConsumerState<PackageInput> {
                                           ),
                                   ),
                                 ),
-                                const Divider(height: 1),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      TextButton(
-                                        onPressed: _cancelOverlay,
-                                        style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 2),
-                                          minimumSize: Size.zero,
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        child: const Text('Cancel',
-                                            style: TextStyle(fontSize: 11)),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      TextButton(
-                                        onPressed: _confirmOverlay,
-                                        style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 2),
-                                          minimumSize: Size.zero,
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        child: const Text('OK',
-                                            style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold)),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
                         ),
@@ -274,12 +203,11 @@ class _PackageInputState extends ConsumerState<PackageInput> {
     return CompositedTransformTarget(
       link: _layerLink,
       child: SizedBox(
-        width: 220,
+        width: 200,
         child: InkWell(
           onTap: _showOverlay,
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(4),
               border: Border.all(color: Theme.of(context).dividerColor),
@@ -297,60 +225,50 @@ class _PackageInputState extends ConsumerState<PackageInput> {
                   const Icon(Icons.android, size: 14),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: filter.packageNames.isEmpty
+                  child: filter.packageName == null
                       ? Text(
-                          'Packages...',
+                          'Package...',
                           style: TextStyle(
                             fontSize: 11,
                             color: Theme.of(context).hintColor,
                           ),
                         )
-                      : SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
+                      : Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                           child: Row(
-                            children: filter.packageNames.map((pkg) {
-                              return Container(
-                                margin: const EdgeInsets.only(right: 4),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primary
-                                      .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(2),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  filter.packageName!,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      pkg,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 2),
-                                    GestureDetector(
-                                      onTap: () {
-                                        ref
-                                            .read(filterProvider.notifier)
-                                            .togglePackage(pkg);
-                                      },
-                                      child: Icon(
-                                        Icons.close,
-                                        size: 10,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                    ),
-                                  ],
+                              ),
+                              const SizedBox(width: 2),
+                              GestureDetector(
+                                onTap: () {
+                                  ref
+                                      .read(filterProvider.notifier)
+                                      .setPackageName(null);
+                                },
+                                child: Icon(
+                                  Icons.close,
+                                  size: 10,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
-                              );
-                            }).toList(),
+                              ),
+                            ],
                           ),
                         ),
                 ),

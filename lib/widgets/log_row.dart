@@ -5,6 +5,7 @@ import '../models/filter_state.dart';
 import '../models/log_entry.dart';
 import '../providers/filter_provider.dart';
 import '../providers/log_provider.dart';
+import '../providers/settings_provider.dart';
 
 class LogRow extends ConsumerWidget {
   final LogEntry entry;
@@ -21,6 +22,7 @@ class LogRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(filterProvider);
+    final showPkgCol = ref.watch(showPackageColumnProvider);
     final textStyle = Theme.of(context).textTheme.bodySmall!;
     final dimStyle = textStyle.copyWith(color: Theme.of(context).hintColor);
     final levelColor = entry.level.color(context);
@@ -29,13 +31,13 @@ class LogRow extends ConsumerWidget {
 
     final pidMap = ref.read(logProvider.notifier).pidPackageMap;
     final packageName = pidMap[entry.pid] ?? '';
+    final hasPackageFilter = filter.packageName != null;
+
+    // 选中包名时自动隐藏，或手动关闭
+    final showPackage = showPkgCol && !hasPackageFilter;
 
     return GestureDetector(
       onTap: onTap,
-      onDoubleTap: () {
-        Clipboard.setData(ClipboardData(text: entry.fullLine));
-        _showCopySnackBar(context);
-      },
       onSecondaryTapUp: (details) {
         _showContextMenu(context, details.globalPosition, ref);
       },
@@ -96,16 +98,18 @@ class LogRow extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 4),
-            SizedBox(
-              width: 80,
-              child: Text(
-                packageName,
-                style: dimStyle,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
+            if (showPackage) ...[
+              SizedBox(
+                width: 80,
+                child: Text(
+                  packageName,
+                  style: dimStyle,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
               ),
-            ),
-            const SizedBox(width: 4),
+              const SizedBox(width: 4),
+            ],
             Expanded(
               child: _buildMessageText(context, entry, filter),
             ),

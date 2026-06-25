@@ -42,10 +42,10 @@ class StatusBar extends ConsumerWidget {
             'Filtered: ${filteredEntries.length}',
             style: const TextStyle(fontSize: 11),
           ),
-          if (filter.packageNames.isNotEmpty) ...[
+          if (filter.packageName != null) ...[
             const SizedBox(width: 12),
             Text(
-              'Packages: ${filter.packageNames.join(", ")}',
+              'Package: ${filter.packageName}',
               style: TextStyle(
                 fontSize: 11,
                 color: Theme.of(context).colorScheme.primary,

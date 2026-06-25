@@ -89,6 +89,28 @@ class _FilterBarState extends ConsumerState<FilterBar> {
                 children: [
                   InkWell(
                     onTap: () {
+                      ref.read(filterProvider.notifier).setSearchOnly(!filter.searchOnly);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      margin: const EdgeInsets.only(right: 2),
+                      decoration: BoxDecoration(
+                        color: filter.searchOnly
+                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: Icon(
+                        filter.searchOnly ? Icons.visibility : Icons.visibility_off,
+                        size: 12,
+                        color: filter.searchOnly
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).hintColor,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () {
                       ref.read(filterProvider.notifier).setUseRegex(!filter.useRegex);
                     },
                     child: Container(

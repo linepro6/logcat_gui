@@ -23,23 +23,12 @@ class FilterNotifier extends StateNotifier<FilterState> {
     state = state.copyWith(enabledLevels: levels);
   }
 
-  void togglePackage(String pkg) {
-    final pkgs = List<String>.from(state.packageNames);
-    if (pkgs.contains(pkg)) {
-      pkgs.remove(pkg);
-    } else {
-      pkgs.add(pkg);
-    }
-    state = state.copyWith(packageNames: pkgs);
+  void setPackageName(String? pkg) {
+    state = state.copyWith(packageName: pkg, clearPackage: pkg == null);
   }
 
-  void setPackages(List<String> pkgs) {
-    state = state.copyWith(packageNames: pkgs);
-  }
-
-  void removePackage(String pkg) {
-    final pkgs = List<String>.from(state.packageNames)..remove(pkg);
-    state = state.copyWith(packageNames: pkgs);
+  void setSearchOnly(bool value) {
+    state = state.copyWith(searchOnly: value);
   }
 
   void setTagFilter(String tag) {

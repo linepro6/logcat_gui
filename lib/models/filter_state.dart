@@ -3,13 +3,15 @@ import 'log_level.dart';
 class FilterState {
   final String searchText;
   final bool useRegex;
+  final bool searchOnly;
   final Set<LogLevel> enabledLevels;
-  final List<String> packageNames;
+  final String? packageName;
   final String tagFilter;
 
   const FilterState({
     this.searchText = '',
     this.useRegex = false,
+    this.searchOnly = false,
     this.enabledLevels = const {
       LogLevel.verbose,
       LogLevel.debug,
@@ -18,22 +20,25 @@ class FilterState {
       LogLevel.error,
       LogLevel.fatal,
     },
-    this.packageNames = const [],
+    this.packageName,
     this.tagFilter = '',
   });
 
   FilterState copyWith({
     String? searchText,
     bool? useRegex,
+    bool? searchOnly,
     Set<LogLevel>? enabledLevels,
-    List<String>? packageNames,
+    String? packageName,
+    bool clearPackage = false,
     String? tagFilter,
   }) {
     return FilterState(
       searchText: searchText ?? this.searchText,
       useRegex: useRegex ?? this.useRegex,
+      searchOnly: searchOnly ?? this.searchOnly,
       enabledLevels: enabledLevels ?? this.enabledLevels,
-      packageNames: packageNames ?? this.packageNames,
+      packageName: clearPackage ? null : (packageName ?? this.packageName),
       tagFilter: tagFilter ?? this.tagFilter,
     );
   }

@@ -2,7 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class SettingsService {
   static const _keyDevice = 'selected_device';
-  static const _keyPackages = 'package_names';
+  static const _keyPackage = 'package_name';
   static const _keySearchText = 'search_text';
   static const _keyUseRegex = 'use_regex';
   static const _keyLevels = 'enabled_levels';
@@ -23,14 +23,9 @@ class SettingsService {
   Future<bool> setSelectedDevice(String? value) =>
       value != null ? _prefs.setString(_keyDevice, value) : _prefs.remove(_keyDevice);
 
-  List<String> get packageNames {
-    final s = _prefs.getString(_keyPackages);
-    if (s == null || s.isEmpty) return [];
-    return s.split(',').where((p) => p.isNotEmpty).toList();
-  }
-
-  Future<bool> setPackageNames(List<String> value) =>
-      _prefs.setString(_keyPackages, value.join(','));
+  String? get packageName => _prefs.getString(_keyPackage);
+  Future<bool> setPackageName(String? value) =>
+      value != null ? _prefs.setString(_keyPackage, value) : _prefs.remove(_keyPackage);
 
   String get searchText => _prefs.getString(_keySearchText) ?? '';
   Future<bool> setSearchText(String value) => _prefs.setString(_keySearchText, value);

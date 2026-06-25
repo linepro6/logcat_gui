@@ -108,9 +108,9 @@ class _LogcatHomeState extends ConsumerState<LogcatHome> {
 
     final filterNotifier = ref.read(filterProvider.notifier);
 
-    final savedPackages = settings.packageNames;
-    if (savedPackages.isNotEmpty) {
-      filterNotifier.setPackages(savedPackages);
+    final savedPackage = settings.packageName;
+    if (savedPackage != null && savedPackage.isNotEmpty) {
+      filterNotifier.setPackageName(savedPackage);
     }
 
     final savedSearch = settings.searchText;
@@ -135,7 +135,7 @@ class _LogcatHomeState extends ConsumerState<LogcatHome> {
     final serial = ref.read(selectedDeviceProvider);
     if (serial != null) {
       ref.read(logProvider.notifier)
-          .startWithPackages(serial, ref.read(filterProvider).packageNames);
+          .startWithPackage(serial, ref.read(filterProvider).packageName);
     }
   }
 
@@ -144,14 +144,18 @@ class _LogcatHomeState extends ConsumerState<LogcatHome> {
     final selectedSerial = ref.watch(selectedDeviceProvider);
     final logNotifier = ref.read(logProvider.notifier);
     final alwaysOnTop = ref.watch(alwaysOnTopProvider);
+    final showPkgCol = ref.watch(showPackageColumnProvider);
     final selectedEntry = ref.watch(selectedLogEntryProvider);
     final settings = ref.read(settingsServiceProvider)!;
     final filter = ref.watch(filterProvider);
 
+    final hasPackageFilter = filter.packageName != null;
+    final showPackageHeader = showPkgCol && !hasPackageFilter;
+
     ref.listen(selectedDeviceProvider, (_, serial) {
       if (serial != null) {
-        final pkgs = ref.read(filterProvider).packageNames;
-        logNotifier.startWithPackages(serial, pkgs);
+        final pkg = ref.read(filterProvider).packageName;
+        logNotifier.startWithPackage(serial, pkg);
         settings.setSelectedDevice(serial);
         AdbService.prefetchPackages(serial);
       } else {
@@ -161,12 +165,12 @@ class _LogcatHomeState extends ConsumerState<LogcatHome> {
 
     ref.listen(filterProvider, (prev, next) {
       if (selectedSerial != null &&
-          (prev == null || !_listStrEqual(next.packageNames, prev.packageNames))) {
-        logNotifier.startWithPackages(selectedSerial, next.packageNames);
+          (prev == null || next.packageName != prev.packageName)) {
+        logNotifier.startWithPackage(selectedSerial, next.packageName);
       }
       if (prev != null) {
-        if (!_listStrEqual(next.packageNames, prev.packageNames)) {
-          settings.setPackageNames(next.packageNames);
+        if (next.packageName != prev.packageName) {
+          settings.setPackageName(next.packageName);
         }
         if (next.searchText != prev.searchText) settings.setSearchText(next.searchText);
         if (next.useRegex != prev.useRegex) settings.setUseRegex(next.useRegex);
@@ -207,6 +211,15 @@ class _LogcatHomeState extends ConsumerState<LogcatHome> {
                         icon: Icons.brightness_6,
                         tooltip: 'Toggle theme',
                         onPressed: _toggleTheme,
+                      ),
+                      _buildToolBtn(
+                        context,
+                        icon: showPkgCol ? Icons.view_column : Icons.view_column_outlined,
+                        tooltip: 'Toggle package column',
+                        highlight: showPkgCol,
+                        onPressed: () {
+                          ref.read(showPackageColumnProvider.notifier).state = !showPkgCol;
+                        },
                       ),
                       const SizedBox(width: 2),
                       Container(width: 1, height: 18, color: Theme.of(context).dividerColor),
@@ -291,8 +304,10 @@ class _LogcatHomeState extends ConsumerState<LogcatHome> {
                   ),
                 ),
                 const SizedBox(width: 4),
-                const SizedBox(width: 80, child: Text('Package', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
-                const SizedBox(width: 4),
+                if (showPackageHeader) ...[
+                  const SizedBox(width: 80, child: Text('Package', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+                  const SizedBox(width: 4),
+                ],
                 const Expanded(child: Text('Message', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
               ],
             ),
@@ -328,14 +343,6 @@ class _LogcatHomeState extends ConsumerState<LogcatHome> {
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
     );
-  }
-
-  bool _listStrEqual(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (int i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 
   void _toggleAlwaysOnTop() async {

@@ -9,3 +9,5 @@ final settingsServiceProvider = Provider<SettingsService?>((ref) {
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.dark);
 
 final alwaysOnTopProvider = StateProvider<bool>((ref) => false);
+
+final showPackageColumnProvider = StateProvider<bool>((ref) => true);

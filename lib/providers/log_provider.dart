@@ -14,7 +14,7 @@ class LogNotifier extends StateNotifier<List<LogEntry>> {
 
   LogcatStream? _currentStream;
   String? _currentSerial;
-  List<int> _currentPids = [];
+  int? _currentPid;
   Timer? _pidRefreshTimer;
   Map<int, String> _pidPackageMap = {};
 
@@ -22,18 +22,15 @@ class LogNotifier extends StateNotifier<List<LogEntry>> {
 
   Map<int, String> get pidPackageMap => _pidPackageMap;
 
-  Future<void> startLogcat(String serial, {List<int> pids = const []}) async {
-    final sameSerial = _currentSerial == serial;
-    final samePids = _listEquals(_currentPids, pids);
-
-    if (sameSerial && samePids && _currentStream?.isRunning == true) {
+  Future<void> startLogcat(String serial, {int? pid}) async {
+    if (_currentSerial == serial && _currentPid == pid && _currentStream?.isRunning == true) {
       return;
     }
 
     await stopLogcat();
 
     _currentSerial = serial;
-    _currentPids = pids;
+    _currentPid = pid;
 
     _currentStream = LogcatStream(serial);
 
@@ -47,16 +44,15 @@ class LogNotifier extends StateNotifier<List<LogEntry>> {
       onError: (e) {},
     );
 
+    final pids = pid != null ? [pid] : <int>[];
     await _currentStream!.start(pids: pids);
   }
 
   Future<void> stopLogcat() async {
-    _pidRefreshTimer?.cancel();
-    _pidRefreshTimer = null;
     await _currentStream?.stop();
     _currentStream = null;
     _currentSerial = null;
-    _currentPids = [];
+    _currentPid = null;
   }
 
   void setPaused(bool paused) {
@@ -70,33 +66,27 @@ class LogNotifier extends StateNotifier<List<LogEntry>> {
     _pidPackageMap = await AdbService.getPidPackageMap(_currentSerial!);
   }
 
-  Future<void> startWithPackages(String serial, List<String> packageNames) async {
+  Future<void> startWithPackage(String serial, String? packageName) async {
     _pidRefreshTimer?.cancel();
 
-    if (packageNames.isEmpty) {
+    if (packageName == null || packageName.isEmpty) {
       await startLogcat(serial);
       return;
     }
 
     _pidRefreshTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
       if (_currentSerial != serial) return;
-      final pids = await AdbService.getPidsByPackages(serial, packageNames);
-      if (!_listEquals(pids, _currentPids)) {
-        await startLogcat(serial, pids: pids);
+      final pids = await AdbService.getPidsByPackages(serial, [packageName]);
+      final pid = pids.isNotEmpty ? pids.first : null;
+      if (pid != _currentPid) {
+        await startLogcat(serial, pid: pid);
       }
       _pidPackageMap = await AdbService.getPidPackageMap(serial);
     });
 
-    final pids = await AdbService.getPidsByPackages(serial, packageNames);
+    final pids = await AdbService.getPidsByPackages(serial, [packageName]);
     _pidPackageMap = await AdbService.getPidPackageMap(serial);
-    await startLogcat(serial, pids: pids);
-  }
-
-  bool _listEquals(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    final sa = a.toSet();
-    final sb = b.toSet();
-    return sa.length == sb.length && sa.containsAll(sb);
+    await startLogcat(serial, pid: pids.isNotEmpty ? pids.first : null);
   }
 
   void _addEntry(LogEntry entry) {
@@ -149,7 +139,7 @@ List<LogEntry> applyFilter(List<LogEntry> entries, FilterState filter) {
     if (tagFilter.isNotEmpty && !entry.tag.toLowerCase().contains(tagFilter.toLowerCase())) {
       return false;
     }
-    if (filter.searchText.isNotEmpty) {
+    if (!filter.searchOnly && filter.searchText.isNotEmpty) {
       final searchTarget = '${entry.tag}: ${entry.message}';
       if (regex != null) {
         if (!regex.hasMatch(searchTarget)) return false;
